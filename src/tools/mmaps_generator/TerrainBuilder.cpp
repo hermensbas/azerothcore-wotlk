@@ -963,8 +963,10 @@ namespace MMAP
 
                 meshData.offMeshConnectionDirs.append(1);      // 1 - both direction, 0 - one sided
                 meshData.offMeshConnectionRads.append(size);   // agent radius equivalent
-                meshData.offMeshConnectionsAreas.append((unsigned char)0xFF);
-                meshData.offMeshConnectionsFlags.append((unsigned short)0xFF);
+                // Ground, so that every filter that walks on ground uses the connection. With all flags
+                // set, a filter that excludes steep ground, magma or slime excluded it too.
+                meshData.offMeshConnectionsAreas.append((unsigned char)NAV_GROUND);
+                meshData.offMeshConnectionsFlags.append((unsigned short)NAV_GROUND);
             }
         }
     }
