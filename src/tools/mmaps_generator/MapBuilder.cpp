@@ -38,7 +38,7 @@ namespace MMAP
             m_rcContext(nullptr)
     {
         m_terrainBuilder = new TerrainBuilder(m_mapBuilder->getConfig().DataDirPath(), skipLiquid);
-        m_rcContext = new rcContext(false);
+        m_rcContext = new TileBuildContext();
     }
 
     TileBuilder::~TileBuilder()
@@ -582,6 +582,67 @@ namespace MMAP
         fclose(file);
     }
 
+    // Each attempt halves the allowed contour error.
+    static constexpr int MAX_CONTOUR_ATTEMPTS = 3;
+
+    // A watershed region can lie above itself on a narrow spiral ramp or stair. Its contour crosses itself,
+    // so the ramp becomes loose polys without links.
+    static bool hasRegionAboveItself(rcCompactHeightfield const& chf)
+    {
+        for (int i = 0, cells = chf.width * chf.height; i < cells; ++i)
+        {
+            rcCompactCell const& cell = chf.cells[i];
+            int const end = static_cast<int>(cell.index + cell.count);
+            for (int a = static_cast<int>(cell.index); a < end; ++a)
+            {
+                unsigned short const region = chf.spans[a].reg;
+                if (!region || (region & RC_BORDER_REG))
+                    continue;
+
+                for (int b = a + 1; b < end; ++b)
+                    if (chf.spans[b].reg == region)
+                        return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Build the contours and the polys of the regions of a tile. A simplified contour can cross itself on
+    // complex ground; Recast then leaves out a part of the region. Such a tile gets more exact contours.
+    static bool buildTilePolyMesh(TileBuildContext* context, char const* tileString, rcConfig const& tileCfg, Tile& tile)
+    {
+        float maxSimplificationError = tileCfg.maxSimplificationError;
+        for (int attempt = 0; attempt < MAX_CONTOUR_ATTEMPTS; ++attempt)
+        {
+            context->TakeFaultCount();
+
+            rcFreeContourSet(tile.cset);
+            tile.cset = rcAllocContourSet();
+            if (!tile.cset || !rcBuildContours(context, *tile.chf, maxSimplificationError, tileCfg.maxEdgeLen, *tile.cset))
+            {
+                printf("%s Failed building contours!               \n", tileString);
+                return false;
+            }
+
+            rcFreePolyMesh(tile.pmesh);
+            tile.pmesh = rcAllocPolyMesh();
+            if (!tile.pmesh || !rcBuildPolyMesh(context, *tile.cset, tileCfg.maxVertsPerPoly, *tile.pmesh))
+            {
+                printf("%s Failed building polymesh!               \n", tileString);
+                return false;
+            }
+
+            if (!context->TakeFaultCount())
+                return true;
+
+            maxSimplificationError /= 2.0f;
+        }
+
+        printf("%s Tile has faulty polys.                  \n", tileString);
+        return true;
+    }
+
     /**************************************************************************/
     void TileBuilder::buildMoveMapTile(uint32 mapID, uint32 tileX, uint32 tileY,
                                       MeshData& meshData, float bmin[3], float bmax[3],
@@ -695,20 +756,18 @@ namespace MMAP
                     continue;
                 }
 
-                tile.cset = rcAllocContourSet();
-                if (!tile.cset || !rcBuildContours(m_rcContext, *tile.chf, tileCfg.maxSimplificationError, tileCfg.maxEdgeLen, *tile.cset))
+                // Monotone regions never lie above themselves, so they replace the watershed regions of
+                // this tile when one does. Their polys are longer and thinner, so they are not the default.
+                if (hasRegionAboveItself(*tile.chf) &&
+                    !rcBuildRegionsMonotone(m_rcContext, *tile.chf, tileCfg.borderSize, tileCfg.minRegionArea,
+                                            tileCfg.mergeRegionArea))
                 {
-                    printf("%s Failed building contours!               \n", tileString);
+                    printf("%s Failed building monotone regions!       \n", tileString);
                     continue;
                 }
 
-                // build polymesh
-                tile.pmesh = rcAllocPolyMesh();
-                if (!tile.pmesh || !rcBuildPolyMesh(m_rcContext, *tile.cset, tileCfg.maxVertsPerPoly, *tile.pmesh))
-                {
-                    printf("%s Failed building polymesh!               \n", tileString);
+                if (!buildTilePolyMesh(m_rcContext, tileString, tileCfg, tile))
                     continue;
-                }
 
                 tile.dmesh = rcAllocPolyMeshDetail();
                 if (!tile.dmesh || !rcBuildPolyMeshDetail(m_rcContext, *tile.pmesh, *tile.chf, tileCfg.detailSampleDist, tileCfg.detailSampleMaxError, *tile.dmesh))

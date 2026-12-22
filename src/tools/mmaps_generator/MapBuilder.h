@@ -18,19 +18,19 @@
 #ifndef _MAP_BUILDER_H
 #define _MAP_BUILDER_H
 
+#include "Config.h"
+#include "DetourNavMesh.h"
+#include "Optional.h"
+#include "PCQueue.h"
+#include "Recast.h"
+#include "TerrainBuilder.h"
 #include <atomic>
+#include <cstring>
 #include <list>
 #include <set>
 #include <thread>
+#include <utility>
 #include <vector>
-
-#include "Config.h"
-#include "Optional.h"
-#include "TerrainBuilder.h"
-
-#include "DetourNavMesh.h"
-#include "PCQueue.h"
-#include "Recast.h"
 
 using namespace VMAP;
 
@@ -83,6 +83,25 @@ namespace MMAP
     };
 
     /// @todo: move this to its own file. For now it will stay here to keep the changes to a minimum, especially in the cpp file
+    // Counts the errors that leave holes or loose polys in a tile. Recast only logs them.
+    class TileBuildContext : public rcContext
+    {
+    public:
+        TileBuildContext() : rcContext(true) { enableTimer(false); }
+
+        int TakeFaultCount() { return std::exchange(_faultCount, 0); }
+
+    protected:
+        void doLog(rcLogCategory const /*category*/, char const* msg, int const /*len*/) override
+        {
+            if (std::strstr(msg, "Bad triangulation") || std::strstr(msg, "Bad outline"))
+                ++_faultCount;
+        }
+
+    private:
+        int _faultCount = 0;
+    };
+
     class MapBuilder;
     class TileBuilder
     {
@@ -115,8 +134,8 @@ namespace MMAP
         MapBuilder* m_mapBuilder;
         TerrainBuilder* m_terrainBuilder;
         std::thread m_workerThread;
-        // build performance - not really used for now
-        rcContext* m_rcContext;
+        // counts the errors that Recast reports for a tile
+        TileBuildContext* m_rcContext;
     };
 
     class MapBuilder
