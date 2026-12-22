@@ -1,0 +1,54 @@
+/*
+ * This file is part of the AzerothCore Project. See AUTHORS file for Copyright information
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ * more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#ifndef ACORE_MMAP_TILE_REPAIRS_H
+#define ACORE_MMAP_TILE_REPAIRS_H
+
+#include "Define.h"
+#include "Recast.h"
+#include <cstring>
+#include <string>
+#include <utility>
+
+// Repairs of the movement maps that TileBuilder uses, in a file of their own: spiral ramps.
+namespace MMAP
+{
+    // Counts the errors that leave holes or loose polys in a tile. Recast only logs them.
+    class AC_COMMON_API TileBuildContext : public rcContext
+    {
+    public:
+        TileBuildContext() : rcContext(true) { enableTimer(false); }
+
+        int TakeFaultCount() { return std::exchange(_faultCount, 0); }
+
+    protected:
+        void doLog(rcLogCategory const /*category*/, char const* msg, int const /*len*/) override
+        {
+            if (std::strstr(msg, "Bad triangulation") || std::strstr(msg, "Bad outline"))
+                ++_faultCount;
+        }
+
+    private:
+        int _faultCount = 0;
+    };
+
+    // Regions, contours and polys of a tile. Repairs regions that lie above themselves and contours with faults.
+    AC_COMMON_API bool BuildTilePolyMesh(TileBuildContext& context, std::string const& tileName,
+        rcConfig const& tileCfg, rcCompactHeightfield& chf, rcContourSet*& contours, rcPolyMesh*& mesh);
+}
+
+#endif // ACORE_MMAP_TILE_REPAIRS_H

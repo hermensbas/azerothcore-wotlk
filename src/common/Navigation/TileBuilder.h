@@ -23,6 +23,7 @@
 #include "MapDefines.h"
 #include "Recast.h"
 #include "TerrainBuilder.h"
+#include "TileRepairs.h"
 #include <memory>
 
 namespace MMAP
@@ -43,7 +44,7 @@ namespace MMAP
     class AC_COMMON_API TileBuilder
     {
     public:
-        TileBuilder() : _rcContext(false) { }
+        TileBuilder() = default;
         TileBuilder(TileBuilder const&) = delete;
         TileBuilder(TileBuilder&&) = delete;
         TileBuilder& operator=(TileBuilder const&) = delete;
@@ -70,7 +71,7 @@ namespace MMAP
                                         float const bmax[3]);
 
     private:
-        rcContext _rcContext;
+        TileBuildContext _rcContext;
     };
 }
 

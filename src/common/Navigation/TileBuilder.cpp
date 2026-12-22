@@ -19,10 +19,12 @@
 #include "DetourAlloc.h"
 #include "DetourNavMeshBuilder.h"
 #include "Log.h"
+#include "StringFormat.h"
 #include <algorithm>
 #include <cfloat>
 #include <cstring>
 #include <memory>
+#include <string>
 
 namespace
 {
@@ -185,22 +187,9 @@ namespace MMAP
                     continue;
                 }
 
-                tile.cset = rcAllocContourSet();
-                if (!tile.cset || !rcBuildContours(&_rcContext, *tile.chf, tileCfg.maxSimplificationError, tileCfg.maxEdgeLen, *tile.cset))
-                {
-                    LOG_ERROR("maps.mmapgen", "[Map {:03}] [{:02},{:02}]: Failed building contours!",
-                              mapID, tileX, tileY);
+                std::string const tileName = Acore::StringFormat("[Map {:03}] [{:02},{:02}]", mapID, tileX, tileY);
+                if (!BuildTilePolyMesh(_rcContext, tileName, tileCfg, *tile.chf, tile.cset, tile.pmesh))
                     continue;
-                }
-
-                // build polymesh
-                tile.pmesh = rcAllocPolyMesh();
-                if (!tile.pmesh || !rcBuildPolyMesh(&_rcContext, *tile.cset, tileCfg.maxVertsPerPoly, *tile.pmesh))
-                {
-                    LOG_ERROR("maps.mmapgen", "[Map {:03}] [{:02},{:02}]: Failed building polymesh!",
-                              mapID, tileX, tileY);
-                    continue;
-                }
 
                 tile.dmesh = rcAllocPolyMeshDetail();
                 if (!tile.dmesh || !rcBuildPolyMeshDetail(&_rcContext, *tile.pmesh, *tile.chf, tileCfg.detailSampleDist, tileCfg.detailSampleMaxError, *tile.dmesh))
