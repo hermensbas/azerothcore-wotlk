@@ -24,7 +24,7 @@
 #include <string>
 #include <utility>
 
-// Repairs of the movement maps that TileBuilder uses, in a file of their own: spiral ramps.
+// Repairs of the movement maps that TileBuilder uses, in a file of their own: ground over water and spiral ramps.
 namespace MMAP
 {
     // Counts the errors that leave holes or loose polys in a tile. Recast only logs them.
@@ -45,6 +45,12 @@ namespace MMAP
     private:
         int _faultCount = 0;
     };
+
+    // NavTerrain values to the ids for the build, with the order ground > water > slime > magma.
+    AC_COMMON_API void ToBuildAreas(unsigned char* areas, int count);
+
+    // The ids of the build back to NavTerrain values, and the flags of the polys.
+    AC_COMMON_API void FinishPolyAreas(rcPolyMesh& mesh);
 
     // Regions, contours and polys of a tile. Repairs regions that lie above themselves and contours with faults.
     AC_COMMON_API bool BuildTilePolyMesh(TileBuildContext& context, std::string const& tileName,

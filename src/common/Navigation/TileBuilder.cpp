@@ -25,6 +25,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -89,7 +90,9 @@ namespace MMAP
         int lVertCount = meshData.liquidVerts.size() / 3;
         int* lTris = meshData.liquidTris.getCArray();
         int lTriCount = meshData.liquidTris.size() / 3;
-        uint8* lTriFlags = meshData.liquidType.getCArray();
+        std::vector<unsigned char> liquidAreas(meshData.liquidType.getCArray(), meshData.liquidType.getCArray() + lTriCount);
+        ToBuildAreas(liquidAreas.data(), lTriCount);
+        unsigned char* lTriFlags = liquidAreas.data();
 
         int const tilesPerMap = static_cast<int>(cfg.tilesPerMapEdge);
         float const baseUnitDim = cfg.baseUnitDim;
@@ -145,6 +148,7 @@ namespace MMAP
                     std::unique_ptr<unsigned char[]> triFlags = std::make_unique<unsigned char[]>(tTriCount);
                     std::memset(triFlags.get(), NAV_GROUND, tTriCount * sizeof(unsigned char));
                     rcClearUnwalkableTriangles(&_rcContext, tileCfg.walkableSlopeAngle, tVerts, tVertCount, tTris, tTriCount, triFlags.get());
+                    ToBuildAreas(triFlags.get(), tTriCount);
                     rcRasterizeTriangles(&_rcContext, tVerts, tVertCount, tTris, triFlags.get(), tTriCount, *tile.solid, config.walkableClimb);
                 }
 
@@ -237,9 +241,7 @@ namespace MMAP
         tiles.reset();
 
         // set polygons as walkable
-        for (int i = 0; i < polyMesh->npolys; ++i)
-            if (polyMesh->areas[i] & RC_WALKABLE_AREA)
-                polyMesh->flags[i] = polyMesh->areas[i];
+        FinishPolyAreas(*polyMesh);
 
         // setup mesh parameters
         dtNavMeshCreateParams params;
