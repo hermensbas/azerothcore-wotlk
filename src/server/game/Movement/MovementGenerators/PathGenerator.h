@@ -82,6 +82,17 @@ class PathGenerator
         void SetPathLengthLimit(float distance) { _pointPathLimit = std::min<uint32>(uint32(distance/SMOOTH_PATH_STEP_SIZE), MAX_POINT_PATH_LENGTH); }
         void SetUseRaycast(bool useRaycast) { _useRaycast = useRaycast; }
 
+        // option getters
+        [[nodiscard]] bool HasSlopeCheck() const { return _slopeCheck; }
+        [[nodiscard]] bool UsesStraightPath() const { return _useStraightPath; }
+        [[nodiscard]] bool UsesRaycast() const { return _useRaycast; }
+        // the most points of the path, see SetPathLengthLimit
+        [[nodiscard]] uint32 GetPointPathLimit() const { return _pointPathLimit; }
+
+        // Set a path that a script calculated itself (see WorldObjectScript::CanCalculatePath). The first
+        // point is the start position. A path of less than two points is ignored: returns false.
+        bool SetPath(Movement::PointsArray&& points, G3D::Vector3 const& actualEndPosition, PathType type);
+
         // result getters
         [[nodiscard]] G3D::Vector3 const& GetStartPosition() const { return _startPosition; }
         [[nodiscard]] G3D::Vector3 const& GetEndPosition() const { return _endPosition; }

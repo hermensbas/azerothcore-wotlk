@@ -64,6 +64,7 @@ class Item;
 class Map;
 class MotionTransport;
 class OutdoorPvP;
+class PathGenerator;
 class Player;
 class Quest;
 class ScriptMgr;
@@ -743,6 +744,7 @@ public: /* WorldObjectScript */
     void OnWorldObjectSetMap(WorldObject* object, Map* map);
     void OnWorldObjectResetMap(WorldObject* object);
     void OnWorldObjectUpdate(WorldObject* object, uint32 diff);
+    bool CanCalculatePath(WorldObject const* object, PathGenerator& path, bool forceDest);
 
 public: /* PetScript */
 
