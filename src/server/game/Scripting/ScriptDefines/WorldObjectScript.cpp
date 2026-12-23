@@ -54,6 +54,11 @@ void ScriptMgr::OnWorldObjectUpdate(WorldObject* object, uint32 diff)
     CALL_ENABLED_HOOKS(WorldObjectScript, WORLDOBJECTHOOK_ON_WORLD_OBJECT_UPDATE, script->OnWorldObjectUpdate(object, diff));
 }
 
+bool ScriptMgr::CanCalculatePath(WorldObject const* object, PathGenerator& path, bool forceDest)
+{
+    CALL_ENABLED_BOOLEAN_HOOKS(WorldObjectScript, WORLDOBJECTHOOK_CAN_CALCULATE_PATH, !script->CanCalculatePath(object, path, forceDest));
+}
+
 WorldObjectScript::WorldObjectScript(char const* name, std::vector<uint16> enabledHooks)
     : ScriptObject(name, WORLDOBJECTHOOK_END)
 {

@@ -28,8 +28,11 @@ enum WorldObjectHook
     WORLDOBJECTHOOK_ON_WORLD_OBJECT_SET_MAP,
     WORLDOBJECTHOOK_ON_WORLD_OBJECT_RESET_MAP,
     WORLDOBJECTHOOK_ON_WORLD_OBJECT_UPDATE,
+    WORLDOBJECTHOOK_CAN_CALCULATE_PATH,
     WORLDOBJECTHOOK_END
 };
+
+class PathGenerator;
 
 class WorldObjectScript : public ScriptObject
 {
@@ -74,6 +77,19 @@ public:
      * @param diff Contains information about the diff time
      */
     virtual void OnWorldObjectUpdate(WorldObject* /*object*/, uint32 /*diff*/) { }
+
+    /**
+     * @brief This hook called before the core calculates a path for a world object. A script that
+     *        calculates the path itself sets it with PathGenerator::SetPath and returns false.
+     *        It runs on the thread of the map of the object, for every path of every object.
+     *
+     * @param object Contains information about the WorldObject that the path is for
+     * @param path The path generator. Its start and end position are set, its path is not
+     * @param forceDest The path must end at the end position
+     *
+     * @return False when the script has set the path, true when the core must calculate it
+     */
+    [[nodiscard]] virtual bool CanCalculatePath(WorldObject const* /*object*/, PathGenerator& /*path*/, bool /*forceDest*/) { return true; }
 };
 
 #endif
