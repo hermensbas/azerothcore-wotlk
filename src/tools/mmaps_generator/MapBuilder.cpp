@@ -30,6 +30,37 @@
 
 namespace MMAP
 {
+    // Ground of 50 to 60 degrees. A steep poly has this flag next to NAV_GROUND: a path filter that does
+    // not know the flag walks there as on other ground, and a filter that excludes it keeps off.
+    static constexpr unsigned char NAV_GROUND_STEEP = NAV_UNUSED1;
+
+    static void modAlmostUnwalkableTriangles(float const playerSlopeAngle,
+                                             float const* verts, int /*nv*/,
+                                             int const* tris, int nt,
+                                             unsigned char* areas)
+    {
+        float const walkableThr = std::cos(playerSlopeAngle / 180.0f * static_cast<float>(M_PI));
+
+        float norm[3];
+
+        for (int i = 0; i < nt; ++i)
+        {
+            if (areas[i] == RC_NULL_AREA)
+                continue;
+
+            int const* tri = &tris[i * 3];
+
+            float e0[3], e1[3];
+            rcVsub(e0, &verts[tri[1] * 3], &verts[tri[0] * 3]);
+            rcVsub(e1, &verts[tri[2] * 3], &verts[tri[0] * 3]);
+            rcVcross(norm, e0, e1);
+            rcVnormalize(norm);
+
+            if (norm[1] <= walkableThr)
+                areas[i] = NAV_GROUND_STEEP;
+        }
+    }
+
     TileBuilder::TileBuilder(MapBuilder* mapBuilder, bool skipLiquid, bool debugOutput) :
             m_debugOutput(debugOutput),
             m_mapBuilder(mapBuilder),
@@ -583,16 +614,18 @@ namespace MMAP
     }
 
     // Recast keeps the highest area id when it merges two spans that are within walkableClimb of each
-    // other. The NavTerrain values would make water win over ground: shallow water over ground becomes
-    // water. These ids give the order ground > water > slime > magma for the build, so a spot that has
-    // ground stays ground. The poly areas go back to NavTerrain values when the build is done. The ids
-    // are different from each NavTerrain value.
+    // other. The NavTerrain values would make steep ground win over water, and water over ground: a
+    // spot with normal ground next to a steep face becomes steep, and shallow water over ground
+    // becomes water. These ids give the order ground > steep ground > water > slime > magma for the
+    // build, so a spot that has normal ground stays ground. The poly areas go back to NavTerrain
+    // values when the build is done. The ids are different from each NavTerrain value.
     enum BuildArea : unsigned char
     {
-        BUILD_AREA_MAGMA  = 20,
-        BUILD_AREA_SLIME  = 21,
-        BUILD_AREA_WATER  = 22,
-        BUILD_AREA_GROUND = 23
+        BUILD_AREA_MAGMA        = 20,
+        BUILD_AREA_SLIME        = 21,
+        BUILD_AREA_WATER        = 22,
+        BUILD_AREA_GROUND_STEEP = 23,
+        BUILD_AREA_GROUND       = 24
     };
 
     static unsigned char toBuildArea(unsigned char navTerrain)
@@ -601,6 +634,8 @@ namespace MMAP
         {
             case NAV_GROUND:
                 return BUILD_AREA_GROUND;
+            case NAV_GROUND_STEEP:
+                return BUILD_AREA_GROUND_STEEP;
             case NAV_WATER:
                 return BUILD_AREA_WATER;
             case NAV_SLIME:
@@ -618,6 +653,8 @@ namespace MMAP
         {
             case BUILD_AREA_GROUND:
                 return NAV_GROUND;
+            case BUILD_AREA_GROUND_STEEP:
+                return NAV_GROUND_STEEP;
             case BUILD_AREA_WATER:
                 return NAV_WATER;
             case BUILD_AREA_SLIME:
@@ -771,6 +808,9 @@ namespace MMAP
                 unsigned char* triFlags = new unsigned char[tTriCount];
                 memset(triFlags, NAV_GROUND, tTriCount * sizeof(unsigned char));
                 rcClearUnwalkableTriangles(m_rcContext, tileCfg.walkableSlopeAngle, tVerts, tVertCount, tTris, tTriCount, triFlags);
+                // mod_playerbots (bots should not attempt to use paths that includes slopes beyound 50 degrees)
+                modAlmostUnwalkableTriangles(50.0f, tVerts, tVertCount, tTris, tTriCount, triFlags);
+
                 for (int i = 0; i < tTriCount; ++i)
                     triFlags[i] = toBuildArea(triFlags[i]);
 
@@ -796,6 +836,14 @@ namespace MMAP
                 if (!rcErodeWalkableArea(m_rcContext, config.walkableRadius, *tile.chf))
                 {
                     printf("%s Failed eroding area!                    \n", tileString);
+                    continue;
+                }
+
+                // Remove single-cell area noise. Without it the steep tagging leaves small NAV_GROUND_STEEP
+                // specks, which are holes in the mesh for a filter that excludes steep polys.
+                if (!rcMedianFilterWalkableArea(m_rcContext, *tile.chf))
+                {
+                    printf("%s Failed filtering area!                  \n", tileString);
                     continue;
                 }
 
@@ -881,7 +929,12 @@ namespace MMAP
             iv.polyMesh->areas[i] = toNavTerrain(iv.polyMesh->areas[i]);
 
             if (iv.polyMesh->areas[i] & RC_WALKABLE_AREA)
+            {
                 iv.polyMesh->flags[i] = iv.polyMesh->areas[i];
+
+                if (iv.polyMesh->areas[i] == NAV_GROUND_STEEP)
+                    iv.polyMesh->flags[i] |= NAV_GROUND;
+            }
         }
 
         // setup mesh parameters
