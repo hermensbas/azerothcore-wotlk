@@ -582,6 +582,53 @@ namespace MMAP
         fclose(file);
     }
 
+    // Recast keeps the highest area id when it merges two spans that are within walkableClimb of each
+    // other. The NavTerrain values would make water win over ground: shallow water over ground becomes
+    // water. These ids give the order ground > water > slime > magma for the build, so a spot that has
+    // ground stays ground. The poly areas go back to NavTerrain values when the build is done. The ids
+    // are different from each NavTerrain value.
+    enum BuildArea : unsigned char
+    {
+        BUILD_AREA_MAGMA  = 20,
+        BUILD_AREA_SLIME  = 21,
+        BUILD_AREA_WATER  = 22,
+        BUILD_AREA_GROUND = 23
+    };
+
+    static unsigned char toBuildArea(unsigned char navTerrain)
+    {
+        switch (navTerrain)
+        {
+            case NAV_GROUND:
+                return BUILD_AREA_GROUND;
+            case NAV_WATER:
+                return BUILD_AREA_WATER;
+            case NAV_SLIME:
+                return BUILD_AREA_SLIME;
+            case NAV_MAGMA:
+                return BUILD_AREA_MAGMA;
+            default:
+                return navTerrain;
+        }
+    }
+
+    static unsigned char toNavTerrain(unsigned char buildArea)
+    {
+        switch (buildArea)
+        {
+            case BUILD_AREA_GROUND:
+                return NAV_GROUND;
+            case BUILD_AREA_WATER:
+                return NAV_WATER;
+            case BUILD_AREA_SLIME:
+                return NAV_SLIME;
+            case BUILD_AREA_MAGMA:
+                return NAV_MAGMA;
+            default:
+                return buildArea;
+        }
+    }
+
     // Each attempt halves the allowed contour error.
     static constexpr int MAX_CONTOUR_ATTEMPTS = 3;
 
@@ -664,7 +711,12 @@ namespace MMAP
         int lVertCount = meshData.liquidVerts.size() / 3;
         int* lTris = meshData.liquidTris.getCArray();
         int lTriCount = meshData.liquidTris.size() / 3;
-        uint8* lTriFlags = meshData.liquidType.getCArray();
+        // The liquid triangles with the area ids of the build (see BuildArea).
+        std::vector<unsigned char> liquidBuildAreas(lTriCount);
+        for (int i = 0; i < lTriCount; ++i)
+            liquidBuildAreas[i] = toBuildArea(meshData.liquidType[i]);
+
+        unsigned char* lTriFlags = liquidBuildAreas.data();
 
         ResolvedMeshConfig cfg = m_mapBuilder->getConfig().GetConfigForTile(mapID, tileX, tileY);
         int tilesPerMap = cfg.tilesPerMapEdge;
@@ -719,6 +771,9 @@ namespace MMAP
                 unsigned char* triFlags = new unsigned char[tTriCount];
                 memset(triFlags, NAV_GROUND, tTriCount * sizeof(unsigned char));
                 rcClearUnwalkableTriangles(m_rcContext, tileCfg.walkableSlopeAngle, tVerts, tVertCount, tTris, tTriCount, triFlags);
+                for (int i = 0; i < tTriCount; ++i)
+                    triFlags[i] = toBuildArea(triFlags[i]);
+
                 rcRasterizeTriangles(m_rcContext, tVerts, tVertCount, tTris, triFlags, tTriCount, *tile.solid, config.walkableClimb);
                 delete[] triFlags;
 
@@ -822,8 +877,12 @@ namespace MMAP
         // set polygons as walkable
         /// @todo: special flags for DYNAMIC polygons, ie surfaces that can be turned on and off
         for (int i = 0; i < iv.polyMesh->npolys; ++i)
+        {
+            iv.polyMesh->areas[i] = toNavTerrain(iv.polyMesh->areas[i]);
+
             if (iv.polyMesh->areas[i] & RC_WALKABLE_AREA)
                 iv.polyMesh->flags[i] = iv.polyMesh->areas[i];
+        }
 
         // setup mesh parameters
         dtNavMeshCreateParams params;
