@@ -24,7 +24,8 @@
 #include <string>
 #include <utility>
 
-// Repairs of the movement maps that TileBuilder uses, in a file of their own: ground over water and spiral ramps.
+// Repairs of the movement maps that TileBuilder uses, in a file of their own: steep ground, ground over water and
+// spiral ramps.
 namespace MMAP
 {
     // Counts the errors that leave holes or loose polys in a tile. Recast only logs them.
@@ -46,7 +47,10 @@ namespace MMAP
         int _faultCount = 0;
     };
 
-    // NavTerrain values to the ids for the build, with the order ground > water > slime > magma.
+    // Ground of 50 to 60 degrees becomes NAV_GROUND_STEEP.
+    AC_COMMON_API void MarkSteepGround(float const* verts, int const* tris, int triCount, unsigned char* areas);
+
+    // NavTerrain values to the ids for the build, with the order ground > steep ground > water > slime > magma.
     AC_COMMON_API void ToBuildAreas(unsigned char* areas, int count);
 
     // The ids of the build back to NavTerrain values, and the flags of the polys.

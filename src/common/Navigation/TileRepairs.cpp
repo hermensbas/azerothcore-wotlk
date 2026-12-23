@@ -18,23 +18,29 @@
 #include "TileRepairs.h"
 #include "Log.h"
 #include "MapDefines.h"
+#include <cmath>
 
 namespace
 {
+    // A player walks up to 50 degrees, creatures up to the slope of the configuration.
+    constexpr float PLAYER_SLOPE_ANGLE = 50.0f;
+
     // Each attempt halves the allowed contour error.
     constexpr int MAX_CONTOUR_ATTEMPTS = 3;
 
     // Recast keeps the highest area id when it merges two spans that are within walkableClimb of each
-    // other. The NavTerrain values would make water win over ground: shallow water over ground becomes
-    // water. These ids give the order ground > water > slime > magma for the build, so a spot that has
-    // ground stays ground. The poly areas go back to NavTerrain values when the build is done. The ids
-    // are different from each NavTerrain value.
+    // other. The NavTerrain values would make steep ground win over water, and water over ground: a
+    // spot with normal ground next to a steep face becomes steep, and shallow water over ground
+    // becomes water. These ids give the order ground > steep ground > water > slime > magma for the
+    // build, so a spot that has normal ground stays ground. The poly areas go back to NavTerrain
+    // values when the build is done. The ids are different from each NavTerrain value.
     enum BuildArea : unsigned char
     {
-        BUILD_AREA_MAGMA  = 20,
-        BUILD_AREA_SLIME  = 21,
-        BUILD_AREA_WATER  = 22,
-        BUILD_AREA_GROUND = 23
+        BUILD_AREA_MAGMA        = 20,
+        BUILD_AREA_SLIME        = 21,
+        BUILD_AREA_WATER        = 22,
+        BUILD_AREA_GROUND_STEEP = 23,
+        BUILD_AREA_GROUND       = 24
     };
 
     unsigned char ToBuildArea(unsigned char navTerrain)
@@ -43,6 +49,8 @@ namespace
         {
             case NAV_GROUND:
                 return BUILD_AREA_GROUND;
+            case NAV_GROUND_STEEP:
+                return BUILD_AREA_GROUND_STEEP;
             case NAV_WATER:
                 return BUILD_AREA_WATER;
             case NAV_SLIME:
@@ -60,6 +68,8 @@ namespace
         {
             case BUILD_AREA_GROUND:
                 return NAV_GROUND;
+            case BUILD_AREA_GROUND_STEEP:
+                return NAV_GROUND_STEEP;
             case BUILD_AREA_WATER:
                 return NAV_WATER;
             case BUILD_AREA_SLIME:
@@ -97,6 +107,28 @@ namespace
 
 namespace MMAP
 {
+    void MarkSteepGround(float const* verts, int const* tris, int triCount, unsigned char* areas)
+    {
+        float const walkableThreshold = std::cos(PLAYER_SLOPE_ANGLE / 180.0f * static_cast<float>(M_PI));
+
+        for (int i = 0; i < triCount; ++i)
+        {
+            if (areas[i] == RC_NULL_AREA)
+                continue;
+
+            int const* tri = &tris[i * 3];
+
+            float e0[3], e1[3], normal[3];
+            rcVsub(e0, &verts[tri[1] * 3], &verts[tri[0] * 3]);
+            rcVsub(e1, &verts[tri[2] * 3], &verts[tri[0] * 3]);
+            rcVcross(normal, e0, e1);
+            rcVnormalize(normal);
+
+            if (normal[1] <= walkableThreshold)
+                areas[i] = NAV_GROUND_STEEP;
+        }
+    }
+
     void ToBuildAreas(unsigned char* areas, int count)
     {
         for (int i = 0; i < count; ++i)
@@ -112,6 +144,10 @@ namespace MMAP
                 continue;
 
             mesh.flags[i] = mesh.areas[i];
+
+            // A filter that does not know steep ground walks there as on other ground, one that excludes it keeps off.
+            if (mesh.areas[i] == NAV_GROUND_STEEP)
+                mesh.flags[i] |= NAV_GROUND;
         }
     }
 

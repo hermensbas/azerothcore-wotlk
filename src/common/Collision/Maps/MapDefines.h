@@ -93,6 +93,7 @@ enum NavTerrain
     NAV_SLIME   = 0x04,
     NAV_WATER   = 0x08,
     NAV_UNUSED1 = 0x10,
+    NAV_GROUND_STEEP = NAV_UNUSED1, // ground of 50 to 60 degrees: a path filter for players can keep off it
     NAV_UNUSED2 = 0x20,
     NAV_UNUSED3 = 0x40,
     NAV_UNUSED4 = 0x80

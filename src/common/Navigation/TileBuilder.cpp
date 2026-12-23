@@ -148,6 +148,7 @@ namespace MMAP
                     std::unique_ptr<unsigned char[]> triFlags = std::make_unique<unsigned char[]>(tTriCount);
                     std::memset(triFlags.get(), NAV_GROUND, tTriCount * sizeof(unsigned char));
                     rcClearUnwalkableTriangles(&_rcContext, tileCfg.walkableSlopeAngle, tVerts, tVertCount, tTris, tTriCount, triFlags.get());
+                    MarkSteepGround(tVerts, tTris, tTriCount, triFlags.get());
                     ToBuildAreas(triFlags.get(), tTriCount);
                     rcRasterizeTriangles(&_rcContext, tVerts, tVertCount, tTris, triFlags.get(), tTriCount, *tile.solid, config.walkableClimb);
                 }
@@ -173,6 +174,15 @@ namespace MMAP
                 if (!rcErodeWalkableArea(&_rcContext, config.walkableRadius, *tile.chf))
                 {
                     LOG_ERROR("maps.mmapgen", "[Map {:03}] [{:02},{:02}]: Failed eroding area!",
+                              mapID, tileX, tileY);
+                    continue;
+                }
+
+                // Remove single-cell area noise. Without it the steep marks leave small specks, which are holes in the
+                // mesh for a filter that excludes steep polys.
+                if (!rcMedianFilterWalkableArea(&_rcContext, *tile.chf))
+                {
+                    LOG_ERROR("maps.mmapgen", "[Map {:03}] [{:02},{:02}]: Failed filtering area!",
                               mapID, tileX, tileY);
                     continue;
                 }
