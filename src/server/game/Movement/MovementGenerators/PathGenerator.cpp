@@ -23,6 +23,8 @@
 #include "MMapMgr.h"
 #include "Map.h"
 #include "Metric.h"
+#include "ScriptMgr.h"
+#include <utility>
 
 // Blades Edge Arena Ropes normalization
 namespace
@@ -167,6 +169,9 @@ bool PathGenerator::CalculatePath(float x, float y, float z, float destX, float 
 
     _forceDestination = forceDest;
 
+    if (!sScriptMgr->CanCalculatePath(_source, *this, forceDest))
+        return true;
+
     // make sure navMesh works - we can run on map w/o mmap
     // check if the start and end point have a .mmtile loaded (can we pass via not loaded tile on the way?)
     Unit const* _sourceUnit = _source->ToUnit();
@@ -181,6 +186,18 @@ bool PathGenerator::CalculatePath(float x, float y, float z, float destX, float 
     UpdateFilter();
 
     BuildPolyPath(start, dest);
+    return true;
+}
+
+bool PathGenerator::SetPath(Movement::PointsArray&& points, G3D::Vector3 const& actualEndPosition, PathType type)
+{
+    if (points.size() < 2)
+        return false;
+
+    _polyLength = 0;
+    _pathPoints = std::move(points);
+    _type = type;
+    SetActualEndPosition(actualEndPosition);
     return true;
 }
 
