@@ -785,8 +785,9 @@ bool WorldSession::Update(uint32 diff, PacketFilter& updater)
 
     if (!updater.ProcessUnsafe()) // <=> updater is of type MapSessionFilter
     {
-        // Send time sync packet every 10s.
-        if (_timeSyncTimer > 0)
+        // Send time sync packet every 10s, to a client only. A session without a client never answers, and each packet
+        // without an answer stays in _pendingTimeSyncRequests.
+        if (m_Socket && _timeSyncTimer > 0)
         {
             if (diff >= _timeSyncTimer)
             {
