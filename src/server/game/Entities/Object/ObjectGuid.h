@@ -21,6 +21,7 @@
 #include "ByteBuffer.h"
 #include "Define.h"
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <deque>
 #include <functional>
@@ -318,7 +319,7 @@ public:
 protected:
     static void HandleCounterOverflow(HighGuid high);
     static bool GetClusterGuid(HighGuid high, uint16 realmId, ObjectGuid::LowType& clusterGuid);
-    ObjectGuid::LowType _nextGuid;
+    std::atomic<ObjectGuid::LowType> _nextGuid; // the maps update in their own threads and share the counter for items
 };
 
 template<HighGuid high>
