@@ -42,6 +42,8 @@
 #include "TradeData.h"
 #include "Unit.h"
 #include "WorldSession.h"
+#include <array>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -1059,6 +1061,10 @@ class Player : public Unit, public GridObject<Player>
 public:
     explicit Player(WorldSession* session);
     ~Player() override;
+
+    // Room for two objects of a module that belong to this player: CustomData has to look for a name each time, this
+    // does not. The player owns them. Free them in OnDestructPlayer when their destructor still needs the player.
+    std::array<std::unique_ptr<DataMap::Base>, 2> CustomSlots;
 
     void CleanupsBeforeDelete(bool finalCleanup = true) override;
 
