@@ -13074,13 +13074,19 @@ void Player::RewardPlayerAndGroupAtEvent(uint32 creature_id, WorldObject* pRewar
 
 bool Player::IsAtGroupRewardDistance(WorldObject const* pRewardSource) const
 {
+    // Another thread updates another map, and with it the list of corpses that GetCorpse() reads
+    if (!pRewardSource || FindMap() != pRewardSource->FindMap())
+    {
+        return false;
+    }
+
     WorldObject const* player = GetCorpse();
     if (!player || IsAlive())
     {
         player = this;
     }
 
-    if (!pRewardSource || !player->IsInMap(pRewardSource))
+    if (!player->IsInMap(pRewardSource))
     {
         return false;
     }
