@@ -63,6 +63,7 @@
 #include "World.h"
 #include "WorldConfig.h"
 #include "WorldPacket.h"
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -3381,6 +3382,14 @@ GuidUnorderedSet const& WorldObject::GetAllowedLooters() const
 void WorldObject::RemoveAllowedLooter(ObjectGuid guid)
 {
     _allowedLooters.erase(guid);
+}
+
+bool WorldObject::IsVisibleForActivePlayer() const
+{
+    return std::ranges::any_of(GetObjectVisibilityContainer().GetVisiblePlayersMap(), [](auto const& kvPair)
+    {
+        return kvPair.second->KeepsSurroundingsActive();
+    });
 }
 
 bool WorldObject::IsUpdateNeeded()

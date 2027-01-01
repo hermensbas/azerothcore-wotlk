@@ -556,7 +556,7 @@ void Map::Update(const uint32 t_diff, const uint32 s_diff, bool  /*thread*/)
 
         player->Update(s_diff);
 
-        if (recheckUpdatableObjects)
+        if (recheckUpdatableObjects && player->KeepsSurroundingsActive())
         {
             MarkNearbyCellsOf(player);
 
