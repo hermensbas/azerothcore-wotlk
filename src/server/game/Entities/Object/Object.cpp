@@ -63,6 +63,7 @@
 //  there is probably some underlying problem with imports which should properly addressed
 //  see: https://github.com/azerothcore/azerothcore-wotlk/issues/9766
 #include "GridNotifiersImpl.h"
+#include <algorithm>
 
 constexpr float VisibilityDistances[AsUnderlyingType(VisibilityDistanceType::Max)] =
 {
@@ -3257,6 +3258,14 @@ GuidUnorderedSet const& WorldObject::GetAllowedLooters() const
 void WorldObject::RemoveAllowedLooter(ObjectGuid guid)
 {
     _allowedLooters.erase(guid);
+}
+
+bool WorldObject::IsVisibleForActivePlayer() const
+{
+    return std::ranges::any_of(GetObjectVisibilityContainer().GetVisiblePlayersMap(), [](auto const& kvPair)
+    {
+        return kvPair.second->KeepsSurroundingsActive();
+    });
 }
 
 bool WorldObject::IsUpdateNeeded()

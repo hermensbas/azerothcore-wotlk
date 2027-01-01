@@ -1066,6 +1066,12 @@ public:
     // does not. The player owns them. Free them in OnDestructPlayer when their destructor still needs the player.
     std::array<std::unique_ptr<DataMap::Base>, 2> CustomSlots;
 
+    // A module can switch this off for a player without a client that does nothing at the moment: the creatures and
+    // gameobjects that only such players see are not updated then, as in a place without players. For a player with a
+    // client it is always on, whatever is set here.
+    [[nodiscard]] bool KeepsSurroundingsActive() const;
+    void SetKeepsSurroundingsActive(bool on);
+
     void CleanupsBeforeDelete(bool finalCleanup = true) override;
 
     void AddToWorld() override;
@@ -3084,6 +3090,7 @@ private:
     Optional<float> _farSightDistance = { };
 
     bool _wasOutdoor;
+    bool _keepsSurroundingsActive = true;
 
     PlayerSettingMap m_charSettingsMap;
 

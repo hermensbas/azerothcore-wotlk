@@ -1683,6 +1683,24 @@ void Player::UpdateVisibilityForPlayer(bool mapChange)
         m_last_notify_position.Relocate(-5000.0f, -5000.0f, -5000.0f, 0.0f);
 }
 
+void Player::SetKeepsSurroundingsActive(bool on)
+{
+    if (_keepsSurroundingsActive == on)
+        return;
+
+    _keepsSurroundingsActive = on;
+
+    // What rested until now is not in the list of the map. With the next update the player looks around, and that puts
+    // it back, also what it cannot see
+    if (on)
+        UpdateObjectVisibility();
+}
+
+bool Player::KeepsSurroundingsActive() const
+{
+    return _keepsSurroundingsActive || !GetSession()->IsHeadless();
+}
+
 void Player::UpdateObjectVisibility(bool forced, bool fromUpdate)
 {
     // Prevent updating visibility if player is not in world (example: LoadFromDB sets drunkstate which updates invisibility while player is not in map)
@@ -1749,7 +1767,8 @@ template <class T>
 void Player::UpdateVisibilityOf(T* target, UpdateData& data,
                                 std::vector<Unit*>& visibleNow)
 {
-    GetMap()->AddObjectToPendingUpdateList(target);
+    if (KeepsSurroundingsActive())
+        GetMap()->AddObjectToPendingUpdateList(target);
 
     if (HaveAtClient(target))
     {

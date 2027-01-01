@@ -3884,7 +3884,7 @@ bool Creature::IsUpdateNeeded()
     if (IsInCombat())
         return true;
 
-    if (!GetObjectVisibilityContainer().GetVisiblePlayersMap().empty())
+    if (IsVisibleForActivePlayer())
         return true;
 
     if (ToTempSummon())

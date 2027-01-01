@@ -604,6 +604,9 @@ public:
             worker(kvPair.second);
     }
 
+    // Somebody sees this object who needs it to be updated, see Player::SetKeepsSurroundingsActive
+    [[nodiscard]] bool IsVisibleForActivePlayer() const;
+
     void DestroyForVisiblePlayers();
 
     void SendObjectDeSpawnAnim(ObjectGuid guid);
