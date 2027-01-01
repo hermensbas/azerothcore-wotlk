@@ -68,6 +68,7 @@
 #include <array>
 #include <bit>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 constexpr float VisibilityDistances[AsUnderlyingType(VisibilityDistanceType::Max)] =
@@ -3393,11 +3394,37 @@ void WorldObject::RemoveAllowedLooter(ObjectGuid guid)
     _allowedLooters.erase(guid);
 }
 
+void WorldObject::UpdateOrRest(uint32 diff)
+{
+    _timeSinceUpdate += diff;
+    if (_timeSinceUpdate < GetUpdateInterval())
+        return;
+
+    Update(std::exchange(_timeSinceUpdate, 0));
+}
+
+void WorldObject::SetNearClient(bool isNear)
+{
+    // The client gets the object as it is now: the time since the last update would be a jump
+    if (isNear && !_isNearClient)
+        _timeSinceUpdate = 0;
+
+    _isNearClient = isNear;
+}
+
 bool WorldObject::IsVisibleForActivePlayer() const
 {
     return std::ranges::any_of(GetObjectVisibilityContainer().GetVisiblePlayersMap(), [](auto const& kvPair)
     {
         return kvPair.second->KeepsSurroundingsActive();
+    });
+}
+
+bool WorldObject::IsVisibleForClient() const
+{
+    return std::ranges::any_of(GetObjectVisibilityContainer().GetVisiblePlayersMap(), [](auto const& kvPair)
+    {
+        return !kvPair.second->GetSession()->IsHeadless();
     });
 }
 
