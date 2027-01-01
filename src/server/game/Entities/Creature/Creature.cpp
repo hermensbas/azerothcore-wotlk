@@ -4017,8 +4017,18 @@ std::string Creature::GetDebugInfo() const
 // client is near, and not in dungeons, raids and battlegrounds
 uint32 Creature::GetUpdateInterval() const
 {
-    if (IsNearClient() || isActiveObject() || IsInCombat() || IsSummon() || IsControlledByPlayer() || IsCharmed() ||
-        m_Events.HasEvents() || GetMap()->Instanceable())
+    if (IsNearClient() || isActiveObject() || IsInCombat() || IsCharmed() || m_Events.HasEvents() ||
+        GetMap()->Instanceable())
+        return 0;
+
+    // As often as its player (not in cmangos)
+    if (HasUnitTypeMask(UNIT_MASK_MINION))
+    {
+        Unit const* owner = static_cast<Minion const*>(this)->GetOwner();
+        return owner && owner->IsPlayer() ? owner->GetUpdateInterval() : 0;
+    }
+
+    if (IsSummon() || IsControlledByPlayer())
         return 0;
 
     if (!IsAlive())
@@ -4031,6 +4041,10 @@ uint32 Creature::GetUpdateInterval() const
             return 500 + GetGUID().GetCounter() % 500;
         case RANDOM_MOTION_TYPE:
             return 250 + GetGUID().GetCounter() % 250;
+        // On a path, or behind the leader of a formation (in cmangos each time)
+        case WAYPOINT_MOTION_TYPE:
+        case FORMATION_MOTION_TYPE:
+            return 250;
         default:
             return 0;
     }
