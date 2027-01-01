@@ -488,6 +488,15 @@ public:
     ~WorldObject() override;
 
     virtual void Update(uint32 diff);
+    // For the map: an update each time, or less often when the object does nothing that needs it. The time in between is
+    // added up and given to the next update
+    void UpdateOrRest(uint32 diff);
+    // The shortest time between two updates in milliseconds, 0 = each time
+    [[nodiscard]] virtual uint32 GetUpdateInterval() const { return 0; }
+    // Is a player with a client near, or was one in the last 30 seconds? Also when that player cannot see the object. Then
+    // it needs each update: the messages for the client are kept until the next one
+    [[nodiscard]] bool IsNearClient() const { return _isNearClient; }
+    void SetNearClient(bool isNear);
 
     void _Create(ObjectGuid::LowType guidlow, HighGuid guidhigh, uint32 phaseMask);
 
@@ -606,6 +615,8 @@ public:
 
     // Somebody sees this object who needs it to be updated, see Player::SetKeepsSurroundingsActive
     [[nodiscard]] bool IsVisibleForActivePlayer() const;
+    // The same for a player with a client
+    [[nodiscard]] bool IsVisibleForClient() const;
 
     void DestroyForVisiblePlayers();
 
@@ -803,6 +814,8 @@ public:
 protected:
     std::string m_name;
     bool m_isActive;
+    bool _isNearClient{true};
+    uint32 _timeSinceUpdate{0};
     VisibilityDistanceType _visibilityDistanceOverrideType;
     ZoneScript* m_zoneScript;
 

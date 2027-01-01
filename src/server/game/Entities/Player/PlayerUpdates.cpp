@@ -1701,6 +1701,11 @@ bool Player::KeepsSurroundingsActive() const
     return _keepsSurroundingsActive || !GetSession()->IsHeadless();
 }
 
+uint32 Player::GetUpdateInterval() const
+{
+    return (KeepsSurroundingsActive() || IsNearClient()) ? 0 : 250;
+}
+
 void Player::UpdateObjectVisibility(bool forced, bool fromUpdate)
 {
     // Prevent updating visibility if player is not in world (example: LoadFromDB sets drunkstate which updates invisibility while player is not in map)
@@ -1772,6 +1777,9 @@ void Player::UpdateVisibilityOf(T* target, UpdateData& data,
 
     // Who sees whom counts for a player without a client too, but nobody reads the messages about it
     bool const isHeadless = GetSession()->IsHeadless();
+    if (!isHeadless)
+        target->SetNearClient(true);
+
     if (HaveAtClient(target))
     {
         if (!CanSeeOrDetect(target, false, true))
@@ -1808,6 +1816,9 @@ void Player::GetInitialVisiblePackets(Unit* target)
 void Player::UpdateVisibilityOf(WorldObject* target)
 {
     bool const isHeadless = GetSession()->IsHeadless();
+    if (!isHeadless)
+        target->SetNearClient(true);
+
     if (HaveAtClient(target))
     {
         if (!CanSeeOrDetect(target, false, true))

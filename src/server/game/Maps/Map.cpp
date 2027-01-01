@@ -458,7 +458,7 @@ void Map::Update(const uint32 t_diff, const uint32 s_diff, bool  /*thread*/)
 
             // update players at tick
             if (!t_diff)
-                player->Update(s_diff);
+                player->UpdateOrRest(s_diff);
         }
     }
 
@@ -493,7 +493,10 @@ void Map::Update(const uint32 t_diff, const uint32 s_diff, bool  /*thread*/)
         if (!player || !player->IsInWorld())
             continue;
 
-        player->Update(s_diff);
+        player->UpdateOrRest(s_diff);
+
+        if (_updatableObjectListRecheckTimer.Passed())
+            player->SetNearClient(player->IsVisibleForClient());
 
         if (_updatableObjectListRecheckTimer.Passed() && player->KeepsSurroundingsActive())
         {

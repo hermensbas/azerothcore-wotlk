@@ -1071,6 +1071,7 @@ public:
     // client it is always on, whatever is set here.
     [[nodiscard]] bool KeepsSurroundingsActive() const;
     void SetKeepsSurroundingsActive(bool on);
+    [[nodiscard]] uint32 GetUpdateInterval() const override;
 
     void CleanupsBeforeDelete(bool finalCleanup = true) override;
 
