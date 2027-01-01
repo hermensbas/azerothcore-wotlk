@@ -454,6 +454,7 @@ public:
     std::string GetDebugInfo() const override;
 
     bool IsUpdateNeeded() override;
+    [[nodiscard]] uint32 GetUpdateInterval() const override;
 
 protected:
     bool CreateFromProto(ObjectGuid::LowType guidlow, uint32 Entry, uint32 vehId, CreatureData const* data = nullptr);

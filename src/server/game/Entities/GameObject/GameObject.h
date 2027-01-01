@@ -394,6 +394,7 @@ public:
     std::string GetDebugInfo() const override;
 
     bool IsUpdateNeeded() override;
+    [[nodiscard]] uint32 GetUpdateInterval() const override;
 protected:
     bool AIM_Initialize();
     GameObjectModel* CreateModel();

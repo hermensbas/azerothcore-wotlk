@@ -4013,6 +4013,29 @@ std::string Creature::GetDebugInfo() const
     return sstr.str();
 }
 
+// From cmangos (Unit::UpdateNextUpdateTime, Creature::GetNextUpdateTime). There it counts everywhere, here only where no
+// client is near, and not in dungeons, raids and battlegrounds
+uint32 Creature::GetUpdateInterval() const
+{
+    if (IsNearClient() || isActiveObject() || IsInCombat() || IsSummon() || IsControlledByPlayer() || IsCharmed() ||
+        m_Events.HasEvents() || GetMap()->Instanceable())
+        return 0;
+
+    if (!IsAlive())
+        return 500;
+
+    // Each one has another interval, so they do not all come in the same update
+    switch (GetMotionMaster()->GetCurrentMovementGeneratorType())
+    {
+        case IDLE_MOTION_TYPE:
+            return 500 + GetGUID().GetCounter() % 500;
+        case RANDOM_MOTION_TYPE:
+            return 250 + GetGUID().GetCounter() % 250;
+        default:
+            return 0;
+    }
+}
+
 // Note: This is called in a tight (heavy) loop, is it critical that all checks are FAST and are hopefully only simple conditionals.
 bool Creature::IsUpdateNeeded()
 {

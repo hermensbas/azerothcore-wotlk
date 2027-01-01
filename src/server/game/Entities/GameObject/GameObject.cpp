@@ -3504,6 +3504,30 @@ std::string GameObject::GetDebugInfo() const
     return sstr.str();
 }
 
+// From cmangos (GameObjectInfo::IsSlowUpdateObject). There it counts everywhere, here only where no client is near, and not
+// in dungeons, raids and battlegrounds
+uint32 GameObject::GetUpdateInterval() const
+{
+    if (IsNearClient() || isActiveObject() || m_despawnDelay || GetOwnerGUID() || GetScriptId() ||
+        !GetGOInfo()->AIName.empty() || m_Events.HasEvents() || GetMap()->Instanceable())
+        return 0;
+
+    switch (GetGoType())
+    {
+        case GAMEOBJECT_TYPE_BINDER:
+        case GAMEOBJECT_TYPE_GENERIC:
+        case GAMEOBJECT_TYPE_MAP_OBJECT:
+        case GAMEOBJECT_TYPE_MAILBOX:
+        case GAMEOBJECT_TYPE_MEETINGSTONE:
+        case GAMEOBJECT_TYPE_DUNGEON_DIFFICULTY:
+        case GAMEOBJECT_TYPE_GUILD_BANK:
+        case GAMEOBJECT_TYPE_BARBER_CHAIR:
+            return 500 + GetGUID().GetCounter() % 500;
+        default:
+            return 0;
+    }
+}
+
 // Note: This is called in a tight (heavy) loop, is it critical that all checks are FAST and are hopefully only simple conditionals.
 bool GameObject::IsUpdateNeeded()
 {

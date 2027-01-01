@@ -464,11 +464,26 @@ bool Map::AddToMap(Transport* obj, bool /*checkTransport*/)
     return true;
 }
 
-void Map::MarkNearbyCellsOf(WorldObject* obj)
+bool Map::IsNearClient(WorldObject const* obj) const
+{
+    if (!_hasClients || !_clientCells)
+        return false;
+
+    if (obj->IsPositionValid() &&
+        _clientCells->test(Acore::ComputeCellCoord(obj->GetPositionX(), obj->GetPositionY()).GetId()))
+        return true;
+
+    return obj->IsVisibleForClient();
+}
+
+void Map::MarkNearbyCellsOf(WorldObject* obj, bool isForClient)
 {
     // Check for valid position
     if (!obj->IsPositionValid())
         return;
+
+    if (isForClient && !_clientCells)
+        _clientCells = std::make_unique<MarkedCellsBitset>();
 
     // Update mobs/objects in ALL visible cells around object!
     CellArea area = Cell::CalculateCellArea(obj->GetPositionX(), obj->GetPositionY(), obj->GetGridActivationRange());
@@ -479,6 +494,8 @@ void Map::MarkNearbyCellsOf(WorldObject* obj)
             // marked cells are those that have been visited
             uint32 cell_id = (y * TOTAL_NUMBER_OF_CELLS_PER_MAP) + x;
             markCell(cell_id);
+            if (isForClient)
+                _clientCells->set(cell_id);
         }
     }
 }
@@ -545,7 +562,13 @@ void Map::Update(const uint32 t_diff, const uint32 s_diff, bool  /*thread*/)
     _updatableObjectListRecheckTimer.Update(t_diff);
     bool const recheckUpdatableObjects = _updatableObjectListRecheckTimer.Passed();
     if (recheckUpdatableObjects)
+    {
         resetMarkedCells();
+        if (_hasClients && _clientCells)
+            _clientCells->reset();
+
+        _hasClients = false;
+    }
 
     // Update players
     for (m_mapRefIter = m_mapRefMgr.begin(); m_mapRefIter != m_mapRefMgr.end(); ++m_mapRefIter)
@@ -562,15 +585,17 @@ void Map::Update(const uint32 t_diff, const uint32 s_diff, bool  /*thread*/)
 
         if (recheckUpdatableObjects && player->KeepsSurroundingsActive())
         {
-            MarkNearbyCellsOf(player);
+            bool const isClient = !player->GetSession()->IsHeadless();
+            _hasClients = _hasClients || isClient;
+            MarkNearbyCellsOf(player, isClient);
 
             // If player is using far sight, update viewpoint
             if (WorldObject* viewPoint = player->GetViewpoint())
             {
                 if (Creature* viewCreature = viewPoint->ToCreature())
-                    MarkNearbyCellsOf(viewCreature);
+                    MarkNearbyCellsOf(viewCreature, isClient);
                 else if (DynamicObject* viewObject = viewPoint->ToDynObject())
-                    MarkNearbyCellsOf(viewObject);
+                    MarkNearbyCellsOf(viewObject, isClient);
             }
         }
     }
@@ -640,7 +665,8 @@ void Map::_UpdateTypedObjectList(std::vector<T*>& list, uint32 const diff, bool 
                 continue;
             }
 
-            obj->Update(diff);
+            obj->SetNearClient(IsNearClient(obj));
+            obj->UpdateOrRest(diff);
 
             if (!obj->IsUpdateNeeded())
             {
@@ -660,7 +686,7 @@ void Map::_UpdateTypedObjectList(std::vector<T*>& list, uint32 const diff, bool 
             if (!obj->IsInWorld())
                 continue;
 
-            obj->Update(diff);
+            obj->UpdateOrRest(diff);
         }
     }
 }
