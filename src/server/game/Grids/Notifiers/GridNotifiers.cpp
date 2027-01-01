@@ -78,7 +78,7 @@ void VisibleNotifier::SendToSelf()
         itr = i_player.GetObjectVisibilityContainer().UnlinkVisibilityFromPlayer(obj, itr);
     }
 
-    if (!i_data.HasData())
+    if (!i_data.HasData() || i_player.GetSession()->IsHeadless())
         return;
 
     WorldPacket packet;

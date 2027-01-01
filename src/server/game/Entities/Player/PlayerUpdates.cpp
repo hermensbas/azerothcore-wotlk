@@ -1770,13 +1770,16 @@ void Player::UpdateVisibilityOf(T* target, UpdateData& data,
     if (KeepsSurroundingsActive())
         GetMap()->AddObjectToPendingUpdateList(target);
 
+    // Who sees whom counts for a player without a client too, but nobody reads the messages about it
+    bool const isHeadless = GetSession()->IsHeadless();
     if (HaveAtClient(target))
     {
         if (!CanSeeOrDetect(target, false, true))
         {
             BeforeVisibilityDestroy<T>(target, this);
 
-            target->BuildOutOfRangeUpdateBlock(&data);
+            if (!isHeadless)
+                target->BuildOutOfRangeUpdateBlock(&data);
             GetObjectVisibilityContainer().UnlinkWorldObjectVisibility(target);
         }
     }
@@ -1784,7 +1787,8 @@ void Player::UpdateVisibilityOf(T* target, UpdateData& data,
     {
         if (CanSeeOrDetect(target, false, true))
         {
-            target->BuildCreateUpdateBlockForPlayer(&data, this);
+            if (!isHeadless)
+                target->BuildCreateUpdateBlockForPlayer(&data, this);
             UpdateVisibilityOf_helper(this, target, visibleNow);
         }
     }
@@ -1803,6 +1807,7 @@ void Player::GetInitialVisiblePackets(Unit* target)
 
 void Player::UpdateVisibilityOf(WorldObject* target)
 {
+    bool const isHeadless = GetSession()->IsHeadless();
     if (HaveAtClient(target))
     {
         if (!CanSeeOrDetect(target, false, true))
@@ -1810,7 +1815,8 @@ void Player::UpdateVisibilityOf(WorldObject* target)
             if (target->IsCreature())
                 BeforeVisibilityDestroy<Creature>(target->ToCreature(), this);
 
-            target->DestroyForPlayer(this);
+            if (!isHeadless)
+                target->DestroyForPlayer(this);
             GetObjectVisibilityContainer().UnlinkWorldObjectVisibility(target);
         }
     }
@@ -1818,13 +1824,14 @@ void Player::UpdateVisibilityOf(WorldObject* target)
     {
         if (CanSeeOrDetect(target, false, true))
         {
-            target->SendUpdateToPlayer(this);
+            if (!isHeadless)
+                target->SendUpdateToPlayer(this);
             GetObjectVisibilityContainer().LinkWorldObjectVisibility(target);
 
             // target aura duration for caster show only if target exist at
             // caster client send data at target visibility change (adding to
             // client)
-            if (target->IsUnit())
+            if (target->IsUnit() && !isHeadless)
                 GetInitialVisiblePackets((Unit*) target);
         }
     }
@@ -1832,7 +1839,7 @@ void Player::UpdateVisibilityOf(WorldObject* target)
 
 void Player::UpdateTriggerVisibility()
 {
-    if (!IsInWorld())
+    if (!IsInWorld() || GetSession()->IsHeadless())
         return;
 
     if (GetObjectVisibilityContainer().GetVisibleWorldObjectsMap()->empty())
@@ -1877,7 +1884,7 @@ void Player::UpdateTriggerVisibility()
 
 void Player::UpdateForQuestWorldObjects()
 {
-    if (GetObjectVisibilityContainer().GetVisibleWorldObjectsMap()->empty())
+    if (GetSession()->IsHeadless() || GetObjectVisibilityContainer().GetVisibleWorldObjectsMap()->empty())
         return;
 
     UpdateData udata;
