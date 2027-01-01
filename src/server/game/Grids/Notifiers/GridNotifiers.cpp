@@ -30,6 +30,10 @@ using namespace Acore;
 
 void VisibilityUpdateBatch::AppendCreate(Player* observer, WorldObject* target)
 {
+    // No client, so nobody reads it
+    if (observer->GetSession()->IsHeadless())
+        return;
+
     Entry& entry = _entries[observer];
     target->BuildCreateUpdateBlockForPlayer(&entry.Data, observer);
     entry.CreatedGuids.push_back(target->GetGUID());
@@ -39,6 +43,9 @@ void VisibilityUpdateBatch::AppendCreate(Player* observer, WorldObject* target)
 
 void VisibilityUpdateBatch::AddOutOfRangeGuid(Player* observer, ObjectGuid guid)
 {
+    if (observer->GetSession()->IsHeadless())
+        return;
+
     Entry& entry = _entries[observer];
     // UpdateData::BuildPacket writes all OUT_OF_RANGE GUIDs before CREATE blocks;
     // flush first if this GUID was already created in the current batch.
@@ -172,7 +179,7 @@ void VisibleNotifier::SendToSelf()
     if (i_batch)
         return;
 
-    if (!i_data.HasData())
+    if (!i_data.HasData() || i_player.GetSession()->IsHeadless())
         return;
 
     WorldPacket packet;

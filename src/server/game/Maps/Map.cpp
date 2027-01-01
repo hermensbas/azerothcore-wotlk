@@ -53,6 +53,7 @@
 #include "Weather.h"
 #include "WeatherMgr.h"
 #include "WorldConfig.h"
+#include "WorldSession.h"
 #include <mutex>
 #include <shared_mutex>
 #include <vector>
@@ -446,7 +447,7 @@ bool Map::AddToMap(Transport* obj, bool /*checkTransport*/)
     for (Map::PlayerList::const_iterator itr = GetPlayers().begin(); itr != GetPlayers().end(); ++itr)
     {
         Player* player = itr->GetSource();
-        if (player->IsInWorld() && player->GetTransport() != obj)
+        if (player->IsInWorld() && player->GetTransport() != obj && !player->GetSession()->IsHeadless())
         {
             if (!hasPacket)
             {
@@ -935,7 +936,8 @@ void Map::RemoveFromMap(Transport* obj, bool remove)
         // Skip players that are not in world
         // Their client already received the destroy from SendRemoveTransports when leaving this map
         for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
-            if (itr->GetSource()->IsInWorld() && itr->GetSource()->GetTransport() != obj)
+            if (itr->GetSource()->IsInWorld() && itr->GetSource()->GetTransport() != obj &&
+                !itr->GetSource()->GetSession()->IsHeadless())
                 itr->GetSource()->SendDirectMessage(&packet);
     }
 
@@ -1915,6 +1917,10 @@ void Map::SendInitSelf(Player* player)
 {
     LOG_DEBUG("maps", "Creating player data for himself {}", player->GetGUID().ToString());
 
+    // No client, so nobody reads it
+    if (player->GetSession()->IsHeadless())
+        return;
+
     WorldPacket packet;
     UpdateData data;
 
@@ -1959,7 +1965,7 @@ void Map::UpdateExpiredCorpses(uint32 const diff)
 
 void Map::SendInitTransports(Player* player)
 {
-    if (_transports.empty())
+    if (_transports.empty() || player->GetSession()->IsHeadless())
         return;
 
     // Hack to send out transports
@@ -1978,7 +1984,7 @@ void Map::SendInitTransports(Player* player)
 
 void Map::SendRemoveTransports(Player* player)
 {
-    if (_transports.empty())
+    if (_transports.empty() || player->GetSession()->IsHeadless())
         return;
 
     // Hack to send out transports
