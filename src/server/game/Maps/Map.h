@@ -194,7 +194,7 @@ public:
     template<class T> bool AddToMap(T*, bool checkTransport = false);
     template<class T> void RemoveFromMap(T*, bool);
 
-    void MarkNearbyCellsOf(WorldObject* obj);
+    void MarkNearbyCellsOf(WorldObject* obj, bool isForClient);
 
     virtual void Update(const uint32, const uint32, bool thread = true);
 
@@ -643,6 +643,10 @@ private:
     Map* m_parentMap;
 
     std::bitset<TOTAL_NUMBER_OF_CELLS_PER_MAP * TOTAL_NUMBER_OF_CELLS_PER_MAP> marked_cells;
+    // The same, only for players with a client, as it was at the last check of the list
+    bool IsNearClient(WorldObject const* obj) const;
+    std::bitset<TOTAL_NUMBER_OF_CELLS_PER_MAP * TOTAL_NUMBER_OF_CELLS_PER_MAP> _clientCells;
+    bool _hasClients = false;
 
     bool i_scriptLock;
     std::unordered_set<WorldObject*> i_objectsToRemove;
