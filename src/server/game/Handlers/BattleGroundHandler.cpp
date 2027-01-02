@@ -734,8 +734,15 @@ void WorldSession::HandleBattlemasterJoinArena(WorldPacket& recvData)
     if (_player->InBattleground())
         return;
 
+    // A player without a client queues from a distance: nobody is there to walk to the battlemaster
+    if (IsHeadless())
+    {
+        Creature const* battlemaster = GetPlayer()->GetMap()->GetCreature(guid);
+        if (!battlemaster || !battlemaster->IsBattleMaster())
+            return;
+    }
     // find creature by guid
-    if (!GetPlayer()->GetNPCIfCanInteractWith(guid, UNIT_NPC_FLAG_BATTLEMASTER))
+    else if (!GetPlayer()->GetNPCIfCanInteractWith(guid, UNIT_NPC_FLAG_BATTLEMASTER))
         return;
 
     // get arena type
