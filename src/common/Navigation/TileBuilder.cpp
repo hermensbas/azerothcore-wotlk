@@ -252,6 +252,7 @@ namespace MMAP
 
         // set polygons as walkable
         FinishPolyAreas(*polyMesh);
+        LinkBlockBorders(*polyMesh, config.tileSize, meshData);
 
         // setup mesh parameters
         dtNavMeshCreateParams params;

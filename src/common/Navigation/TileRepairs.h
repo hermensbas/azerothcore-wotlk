@@ -24,10 +24,12 @@
 #include <string>
 #include <utility>
 
-// Repairs of the movement maps that TileBuilder uses, in a file of their own: steep ground, ground over water and
-// spiral ramps.
+// Repairs of the movement maps that TileBuilder uses, in a file of their own: steep ground, ground over water, spiral
+// ramps and the borders between the blocks of a tile.
 namespace MMAP
 {
+    struct MeshData;
+
     // Counts the errors that leave holes or loose polys in a tile. Recast only logs them.
     class AC_COMMON_API TileBuildContext : public rcContext
     {
@@ -55,6 +57,11 @@ namespace MMAP
 
     // The ids of the build back to NavTerrain values, and the flags of the polys.
     AC_COMMON_API void FinishPolyAreas(rcPolyMesh& mesh);
+
+    // A tile is built in blocks. Two polys that touch at the border of two blocks are only linked when they share the
+    // whole edge, and the edges of both sides can end at different places. So open ground can be cut in two there.
+    // Adds a connection where the two sides have no other way to each other inside of the tile.
+    AC_COMMON_API void LinkBlockBorders(rcPolyMesh const& mesh, int blockSize, MeshData& meshData);
 
     // Regions, contours and polys of a tile. Repairs regions that lie above themselves and contours with faults.
     AC_COMMON_API bool BuildTilePolyMesh(TileBuildContext& context, std::string const& tileName,
